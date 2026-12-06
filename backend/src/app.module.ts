@@ -1,13 +1,11 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuthModule } from './auth/auth.module';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({
-      isGlobal: true,
-      ignoreEnvVars: process.env.NODE_ENV !== 'production',
-    }),
+    ConfigModule.forRoot({ isGlobal: true }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
@@ -18,14 +16,12 @@ import { TypeOrmModule } from '@nestjs/typeorm';
         password: config.get<string>('DB_PASSWORD', 'taskboard'),
         database: config.get<string>('DB_NAME', 'taskboard'),
         autoLoadEntities: true,
-        // synchronize auto-creates tables from entities. Convenient for
-        // learning and preview environments; real production uses migrations.
         synchronize: config.get<string>('DB_SYNC', 'false') === 'true',
-        // The DB container may be a few seconds slower than the API on startup.
         retryAttempts: 10,
         retryDelay: 3000,
       }),
     }),
+    AuthModule,
   ],
 })
 export class AppModule {}
