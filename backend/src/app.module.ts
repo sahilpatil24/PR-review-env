@@ -2,7 +2,9 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from './auth/auth.module';
+import { HealthModule } from './health/health.module';
 import { TasksModule } from './tasks/tasks.module';
+import { VersionController } from './version/version.controller';
 
 @Module({
   imports: [
@@ -24,6 +26,8 @@ import { TasksModule } from './tasks/tasks.module';
     }),
     AuthModule,
     TasksModule,
+    HealthModule,
   ],
+  controllers: [VersionController],
 })
 export class AppModule {}
