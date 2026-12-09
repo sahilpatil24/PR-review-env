@@ -116,7 +116,7 @@ jobs:
 
           Write-Host "3. Testing user registration -> JWT -> create & read task in Postgres ..."
           $email = "smoke-pr-$pr-$(Get-Random)@example.com"
-          $regBody = @{ email = $email; password = "Password123!"; name = "Smoke Tester" } | ConvertTo-Json
+          $regBody = @{ email = $email; password = "Password123!"} | ConvertTo-Json
           $auth = Invoke-RestMethod -Uri "$baseUrl/api/auth/register" -Method Post -ContentType "application/json" -Body $regBody
 
           $token = $auth.access_token
