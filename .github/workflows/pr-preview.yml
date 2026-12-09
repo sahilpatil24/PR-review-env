@@ -97,3 +97,39 @@ jobs:
                 body,
               });
             }
+
+      - name: Run E2E smoke tests against preview stack
+        shell: powershell -ExecutionPolicy Bypass -Command "& '{0}'"
+        run: |
+          $pr = "${{ github.event.pull_request.number }}"
+          $port = 8100 + [int]$pr
+          $baseUrl = "http://localhost:$port"
+
+          Write-Host "1. Checking frontend SPA at $baseUrl/ ..."
+          $homeRes = Invoke-WebRequest -Uri "$baseUrl/" -UseBasicParsing
+          if ($homeRes.StatusCode -ne 200) { throw "Frontend returned $($homeRes.StatusCode)" }
+
+          Write-Host "2. Checking /api/health and /api/version ..."
+          $health = Invoke-RestMethod -Uri "$baseUrl/api/health"
+          $version = Invoke-RestMethod -Uri "$baseUrl/api/version"
+          Write-Host "Version response: $($version | ConvertTo-Json -Compress)"
+
+          Write-Host "3. Testing user registration -> JWT -> create & read task in Postgres ..."
+          $email = "smoke-pr-$pr-$(Get-Random)@example.com"
+          $regBody = @{ email = $email; password = "Password123!"; name = "Smoke Tester" } | ConvertTo-Json
+          $auth = Invoke-RestMethod -Uri "$baseUrl/api/auth/register" -Method Post -ContentType "application/json" -Body $regBody
+
+          $token = $auth.access_token
+          if (-not $token) { $token = $auth.accessToken }
+          if (-not $token) { throw "No JWT token returned from /api/auth/register" }
+
+          $headers = @{ Authorization = "Bearer $token" }
+          $taskBody = @{ title = "Smoke test task for PR #$pr" } | ConvertTo-Json
+          $created = Invoke-RestMethod -Uri "$baseUrl/api/tasks" -Method Post -ContentType "application/json" -Headers $headers -Body $taskBody
+
+          $tasks = Invoke-RestMethod -Uri "$baseUrl/api/tasks" -Method Get -Headers $headers
+          if (-not ($tasks | Where-Object { $_.title -eq "Smoke test task for PR #$pr" })) {
+            throw "Created task was not returned from GET /api/tasks"
+          }
+
+          Write-Host "✅ All E2E smoke tests passed!"
