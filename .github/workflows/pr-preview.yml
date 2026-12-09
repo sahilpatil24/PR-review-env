@@ -19,7 +19,7 @@ jobs:
 
       - name: Start isolated Docker Compose stack & Cloudflare Tunnel
         id: deploy
-        shell: powershell
+        shell: powershell -ExecutionPolicy Bypass -Command "& '{0}'"
         run: |
           $pr = "${{ github.event.pull_request.number }}"
           $port = 8100 + [int]$pr
