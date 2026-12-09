@@ -1,0 +1,56 @@
+name: PR Preview Cleanup
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  cleanup-preview:
+    name: Tear Down PR Preview
+    runs-on: self-hosted
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Stop Cloudflare Tunnel & Remove Compose Stack
+        shell: powershell
+        run: |
+          $pr = "${{ github.event.pull_request.number }}"
+          $port = 8100 + [int]$pr
+          $project = "taskboard-pr-$pr"
+
+          Write-Host "Stopping Cloudflare tunnel on port $port..."
+          Get-CimInstance Win32_Process -Filter "name = 'cloudflared.exe'" |
+            Where-Object { $_.CommandLine -like "*localhost:$port*" } |
+            ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+
+          Write-Host "Tearing down Compose project $project and its volumes..."
+          docker compose -p $project down -v --remove-orphans
+
+      - name: Update PR Comment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const prNumber = context.payload.pull_request.number;
+            const marker = '<!-- pr-preview-comment -->';
+
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: prNumber,
+            });
+
+            const existing = comments.find(c => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body: `${marker}\n### 🧹 PR #${prNumber} Preview Environment Torn Down\nContainers, database volume, and Cloudflare tunnel have been cleaned up.`,
+              });
+            }
