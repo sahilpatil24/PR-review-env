@@ -59,15 +59,14 @@ services:
         condition: service_healthy
     ports:
       - "${WEB_PORT:-8080}:80"
-  
-    tunnel:
+
+  tunnel:
     image: cloudflare/cloudflared:latest
     profiles: ["preview"]
     restart: unless-stopped
     depends_on:
       - frontend
     command: tunnel --no-autoupdate --url http://frontend:80
-
 
 volumes:
   postgres_data:
