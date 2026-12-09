@@ -54,3 +54,12 @@ jobs:
                 body: `${marker}\n### 🧹 PR #${prNumber} Preview Environment Torn Down\nContainers, database volume, and Cloudflare tunnel have been cleaned up.`,
               });
             }
+
+      - name: Remove Compose Stack, Tunnel & Volumes
+        shell: powershell -ExecutionPolicy Bypass -Command "& '{0}'"
+        run: |
+          $pr = "${{ github.event.pull_request.number }}"
+          $project = "taskboard-pr-$pr"
+
+          Write-Host "Tearing down Compose project $project (including tunnel & volumes)..."
+          docker compose -p $project --profile preview down -v --remove-orphans
