@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    name: Backend Lint, Test & Docker Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Run ESLint & Jest unit tests in Docker test stage
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          target: test
+          load: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build backend production runtime image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          target: runtime
+          tags: taskboard-api:${{ github.sha }}
+          load: false
+          cache-from: type=gha
+
+  frontend:
+    name: Frontend Docker Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build frontend Nginx image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          target: runtime
+          tags: taskboard-web:${{ github.sha }}
+          load: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
